@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Daily Sales - Red Edition</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #ff3131;
+      --primary-hover: #ff5c5c;
+      --bg: #0a0a0a;
+      --card-bg: rgba(255, 255, 255, 0.05);
+      --glass-border: rgba(255, 255, 255, 0.1);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Poppins', sans-serif;
+      background: radial-gradient(circle at top right, #2d0000, #000000);
+      color: #fff;
+      padding: 20px;
+      min-height: 100vh;
+    }
+
+    h1 { text-align: center; margin-bottom: 30px; font-weight: 700; letter-spacing: 1px; color: var(--primary); }
+    h2 { font-size: 1.2rem; margin-top: 0; color: #fff; border-left: 4px solid var(--primary); padding-left: 10px; }
+
+    .container { max-width: 1000px; margin: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+
+    .card {
+      background: var(--card-bg);
+      backdrop-filter: blur(15px);
+      -webkit-backdrop-filter: blur(15px);
+      border-radius: 20px;
+      padding: 25px;
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 15px 35px rgba(0,0,0,0.5);
+    }
+
+    .card.full { grid-column: span 2; }
+
+    label { font-size: 0.85rem; color: #bbb; display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
+
+    input, select {
+      width: 100%;
+      padding: 12px;
+      margin-bottom: 15px;
+      border-radius: 12px;
+      border: 1px solid var(--glass-border);
+      background: rgba(0,0,0,0.3);
+      color: #fff;
+      font-size: 14px;
+      outline: none;
+      transition: 0.3s;
+    }
+    input:focus { border-color: var(--primary); box-shadow: 0 0 10px rgba(255, 49, 49, 0.2); }
+
+    button {
+      background: linear-gradient(135deg, #ff3131, #800000);
+      color: white;
+      padding: 12px;
+      border: none;
+      border-radius: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.3s transform, 0.3s box-shadow;
+    }
+    button:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(255, 49, 49, 0.4); }
+    button:active { transform: translateY(0); }
+
+    .btn-del { background: #333; color: #ff3131; border: 1px solid #ff3131; padding: 5px 10px; font-size: 12px; }
+    .btn-edit { background: #fff; color: #000; padding: 5px 10px; font-size: 12px; }
+
+    table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+    th { text-align: center; padding: 12px; background: rgba(255,49,49,0.1); color: var(--primary); font-size: 13px; text-transform: uppercase; }
+    td { padding: 12px; text-align: center; border-bottom: 1px solid var(--glass-border); font-size: 14px; }
+    
+    .summary { display: grid; grid-template-columns: repeat(2,1fr); gap: 12px; margin-top: 15px; }
+    .summary div {
+      background: rgba(255,255,255,0.05);
+      padding: 15px;
+      border-radius: 15px;
+      text-align: center;
+      border: 1px solid var(--glass-border);
+    }
+    .summary b { display: block; font-size: 1.2rem; color: var(--primary); margin-top: 5px; }
+
+    .nav-btn {
+        margin-top: 20px;
+        background: #fff;
+        color: #000;
+        width: 100%;
+        display: block;
+        text-align: center;
+        text-decoration: none;
+        padding: 15px;
+        border-radius: 15px;
+        font-weight: 700;
+    }
+
+    @media(max-width: 700px) {
+      .container { grid-template-columns: 1fr; }
+      .card.full { grid-column: span 1; }
+    }
+  </style>
+</head>
+<body>
+
+<h1>DAILY SALES</h1>
+
+<div class="container">
+  <div class="card">
+    <h2>Enter Records</h2>
+    <label><input type="checkbox" id="autoDate" checked onchange="toggleDate()"> Today's Date</label>
+    <input id="date" type="date" />
+    <input id="sell" type="number" placeholder="Total Sell Amount" />
+    <input id="cost" type="number" placeholder="Dealer Cost" />
+    <input id="commission" type="number" placeholder="Commission Given" />
+    <input id="debitOut" type="number" placeholder="Debit Given (Out)" />
+    <input id="debitIn" type="number" placeholder="Debit Received (In)" />
+    <button onclick="addRecord()" style="width:100%">Save Transaction</button>
+  </div>
+
+  <div class="card">
+    <h2>Analytics</h2>
+    <select id="monthFilter" onchange="renderSummary()"></select>
+    <div class="summary" id="summary"></div>
+    <a href="customer-debit.html" class="nav-btn">Open Khata Book</a>
+  </div>
+
+  <div class="card full" style="overflow-x: auto;">
+    <h2>Daily History</h2>
+    <table>
+      <thead>
+        <tr><th>Date</th><th>Sell</th><th>Profit</th><th>Action</th></tr>
+      </thead>
+      <tbody id="records"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  let data = JSON.parse(localStorage.getItem('dailySales')) || [];
+
+  function toggleDate(){
+    const dateInput = document.getElementById('date');
+    if(document.getElementById('autoDate').checked){
+      dateInput.value = new Date().toISOString().split('T')[0];
+      dateInput.disabled = true;
+    } else {
+      dateInput.disabled = false;
+    }
+  }
+  toggleDate();
+
+  function save(){ localStorage.setItem('dailySales', JSON.stringify(data)); }
+
+  function addRecord(){
+    const d = document.getElementById('date').value;
+    const s = +document.getElementById('sell').value;
+    const c = +document.getElementById('cost').value;
+    const com = +document.getElementById('commission').value;
+    const dout = +document.getElementById('debitOut').value || 0;
+    const din = +document.getElementById('debitIn').value || 0;
+    if(!d || !s) return alert('Enter Date and Sale');
+
+    const profit = s - c - com;
+    data.push({ d, s, c, com, dout, din, profit });
+    save();
+    clearInputs();
+    renderTable();
+    renderSummary();
+  }
+
+  function clearInputs() {
+    document.getElementById('sell').value = '';
+    document.getElementById('cost').value = '';
+    document.getElementById('commission').value = '';
+    document.getElementById('debitOut').value = '';
+    document.getElementById('debitIn').value = '';
+  }
+
+  function renderTable(){
+    const tbody = document.getElementById('records');
+    tbody.innerHTML='';
+    data.sort((a,b) => new Date(b.d) - new Date(a.d)).forEach((r,i)=>{
+      tbody.innerHTML+=`<tr>
+        <td>${r.d}</td>
+        <td>${r.s}</td>
+        <td style="color:#00ff88; font-weight:bold">${r.profit}</td>
+        <td>
+            <button class="btn-edit" onclick="editRecord(${i})">✎</button>
+            <button class="btn-del" onclick="deleteRecord(${i})">✕</button>
+        </td>
+      </tr>`;
+    });
+  }
+
+  function deleteRecord(i){
+    if(confirm('Delete?')){ data.splice(i,1); save(); renderTable(); renderSummary(); }
+  }
+
+  function editRecord(i){
+    const r=data[i];
+    document.getElementById('date').value=r.d; 
+    document.getElementById('sell').value=r.s; 
+    document.getElementById('cost').value=r.c; 
+    document.getElementById('commission').value=r.com;
+    document.getElementById('debitOut').value=r.dout; 
+    document.getElementById('debitIn').value=r.din;
+    data.splice(i,1);
+    renderTable();
+  }
+
+  function renderSummary(){
+    const m = document.getElementById('monthFilter').value;
+    let ts=0, tc=0, tco=0, tp=0;
+    data.filter(r=>new Date(r.d).getMonth()==m).forEach(r=>{
+      ts+=r.s; tc+=r.c; tco+=r.com; tp+=r.profit;
+    });
+    document.getElementById('summary').innerHTML = `
+      <div>Sell <b>${ts}</b></div>
+      <div>Cost <b>${tc}</b></div>
+      <div>Comm. <b>${tco}</b></div>
+      <div style="background:rgba(255,49,49,0.2)">Profit <b>${tp}</b></div>`;
+  }
+
+  function initMonths(){
+    const mf = document.getElementById('monthFilter');
+    const cur = new Date().getMonth();
+    [...Array(12).keys()].forEach(m=>{
+      mf.innerHTML+=`<option value="${m}" ${m==cur?'selected':''}>${new Date(0,m).toLocaleString('default',{month:'long'})}</option>`;
+    });
+  }
+
+  initMonths();
+  renderTable();
+  renderSummary();
+</script>
+</body>
+</html>
